@@ -1,6 +1,12 @@
 # winter助手 · 屏幕共享测试版
 
-基于 xiaoyu111779/YuyuanBridge 的 6b08c0c961cb401b4ad5e20d6d667929a6dc9b93，保留原有芋圆机功能，新增 Winter 屏幕共享。当前仅准备了本地源码，尚未经过 Xcode 编译、签名安装或 iPhone 真机验证，没有可安装的 IPA。
+基于 xiaoyu111779/YuyuanBridge 的 6b08c0c961cb401b4ad5e20d6d667929a6dc9b93，保留原有芋圆机功能，新增 Winter 屏幕共享。测试版已通过 Xcode 26.3 编译，IPA 包含主 App、灵动岛与 ReplayKit 广播扩展；尚未在用户的 iPhone 上签名安装或验证。
+
+[直接下载 IPA](https://winter-6qa.pages.dev/winter-assistant.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47858521940)
+
+本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.55.0，构建号 55，对应源码提交 `0174a4d6dba5ebf86901218c54297d09f37a7077`。IPA SHA-256：`586b9ab81de57684eb264fdb42fa9a540f2bbdbcde62cbd008f244b04f68a197`。
+
+也可以登录 GitHub，在成功构建页底部 Artifacts 下载 `winter-assistant-screen-share-unsigned-ipa`，解压 ZIP 得到 IPA。重新编译时，打开 Actions → Build unsigned IPA → Run workflow，选择 `winter-screen-share` 分支运行，成功后下载新的附件。
 
 ## 使用
 
@@ -15,6 +21,7 @@
 
 API 密钥与请求上下文只在主 App 当前会话内存中，不放入聊天、广播扩展、URL、下载配置或 GitHub。广播扩展仅通过共享容器取得短期本机传帧凭据；画面仅在内存中传给用户选择的模型服务。点评先落盘再显示；确认收取后保留本次对话记录，但不再作为待收取内容返回。重试保存不再次生成。API 处理期间最多保留最新一页待处理画面，旧画面的迟到回复在灵动岛注明“刚才那页”。
 
-原生助手进入后台时沿用邀请时的人设快照；不能实时感知其他设备上修改的剧情。回到 Winter 后重新核对来源，已变化的旧会话停止回传。广播和点评仅通过本机回环接口交换，并核对网页来源、配对令牌、会话归属；不会发送给外部中转服务。
+原生助手进入后台时沿用邀请时的人设快照；不能实时感知其他设备上修改的剧情。回到 Winter 后重新核对来源，已变化的旧会话停止回传。网页与助手通过本机回环接口交换，并核对网页来源、配对令牌、会话归属；截图和模型上下文只发送到用户配置的模型 API，不经过 Winter 的中转服务。
 
 现有助手的后台音频方式继续使用，不能保证 iOS 永远保持进程运行；助手被系统终止时广播会明确失败，不假装仍在陪看。签名缺少 App Group 时界面会报错。尚须使用用户的 iPhone 17、iOS 26.6.1 和现有购买证书验证系统广播、后台存活、灵动岛与浏览器本地网络访问。
+
