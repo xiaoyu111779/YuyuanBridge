@@ -2,16 +2,16 @@
 
 基于 xiaoyu111779/YuyuanBridge 的 6b08c0c961cb401b4ad5e20d6d667929a6dc9b93，保留原有芋圆机功能，新增 Winter 屏幕共享。测试版已通过 Xcode 26.3 编译，IPA 包含主 App、灵动岛与 ReplayKit 广播扩展；尚未在用户的 iPhone 上签名安装或验证。
 
-[直接下载 IPA](https://winter-6qa.pages.dev/winter-assistant.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47858521940)
+[直接下载 IPA](https://winter-6qa.pages.dev/winter-assistant.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47869667631)
 
-本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.55.0，构建号 55，对应源码提交 `0174a4d6dba5ebf86901218c54297d09f37a7077`。IPA SHA-256：`586b9ab81de57684eb264fdb42fa9a540f2bbdbcde62cbd008f244b04f68a197`。
+本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.55.1，构建号 56，对应源码提交 `21b3c605e5bb2a94bfbba3e328c6a3b6f6373e66`。IPA SHA-256：`357a309c6eb21c81743a2b970e7e3deef868b1ada0f9ce683dc0221e5121f7bc`。本次 Xcode 编译前通过 23 项原生配对权限检查。
 
 也可以登录 GitHub，在成功构建页底部 Artifacts 下载 `winter-assistant-screen-share-unsigned-ipa`，解压 ZIP 得到 IPA。重新编译时，打开 Actions → Build unsigned IPA → Run workflow，选择 `winter-screen-share` 分支运行，成功后下载新的附件。
 
 ## 使用
 
 1. 将测试 IPA 用原来的证书签名安装，保留 `com.yuyuan.bridge`、小组件扩展和广播扩展，以及 `group.com.yuyuan.bridge` 共享容器权限。
-2. Winter 微信选择支持图片输入的自定义 HTTPS API。聊天加号 → 屏幕共享 → 连接winter助手，在助手内确认酒馆来源。
+2. 刷新 Winter，微信选择支持图片输入的自定义 HTTPS API。聊天加号 → 屏幕共享 → 连接winter助手。TauriTavern 会先用系统浏览器打开连接页，再点「打开winter助手」。在助手内确认酒馆来源并点「允许此酒馆连接」，然后从多任务手动切回 TauriTavern 检查连接。
 3. 返回 Winter 点「邀请一起看」。角色接受后，点「打开屏幕共享」，在助手中「准备共享」，再点系统广播按钮开始。
 4. 切到真实小红书。画面停留稳定后，助手抽取缩小的单帧，调用本次邀请绑定的模型。角色可评论或保持安静。灵动岛显示短评，点开可回应。
 5. 离开小红书前暂停或结束；系统广播会取得屏幕内容，并不具备自动限制只捕获小红书的系统权限。不会请求麦克风，不把抽帧当成完整视频观看。
@@ -23,5 +23,6 @@ API 密钥与请求上下文只在主 App 当前会话内存中，不放入聊�
 
 原生助手进入后台时沿用邀请时的人设快照；不能实时感知其他设备上修改的剧情。回到 Winter 后重新核对来源，已变化的旧会话停止回传。网页与助手通过本机回环接口交换，并核对网页来源、配对令牌、会话归属；截图和模型上下文只发送到用户配置的模型 API，不经过 Winter 的中转服务。
 
-现有助手的后台音频方式继续使用，不能保证 iOS 永远保持进程运行；助手被系统终止时广播会明确失败，不假装仍在陪看。签名缺少 App Group 时界面会报错。尚须使用用户的 iPhone 17、iOS 26.6.1 和现有购买证书验证系统广播、后台存活、灵动岛与浏览器本地网络访问。
+Tauri 配对兼容 `tauri://localhost`；部分 WebView 的不透明 Origin 只有在已授权该 Tauri 来源、携带明确来源头和正确令牌时才允许访问。连接页只读取 URL 片段中的临时配对数据，不把配对令牌放进服务器查询参数，不传递 API 密钥、剧情或画面。共享前仍须用户确认配对并手动启动系统广播。`Tests/main.swift` 在 GitHub Actions 中使用实际权限校验代码验证网页、Tauri、预检和拒绝分支。
 
+现有助手的后台音频方式继续使用，不能保证 iOS 永远保持进程运行；助手被系统终止时广播会明确失败，不假装仍在陪看。签名缺少 App Group 时界面会报错。尚须使用用户的 iPhone 17、iOS 26.6.1 和现有购买证书验证系统广播、后台存活、灵动岛与浏览器本地网络访问。
