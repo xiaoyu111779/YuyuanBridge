@@ -20,8 +20,8 @@ struct YuyuanLiveActivity: Widget {
                 CoverView(state: ctx.state, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ctx.state.title).font(.headline).lineLimit(1)
-                    Text(ctx.state.subtitle).font(.caption).foregroundColor(.secondary).lineLimit(1)
-                    ProgressBar(state: ctx.state)
+                    Text(ctx.state.subtitle).font(.caption).foregroundColor(.secondary).lineLimit(ctx.state.kind == "screen" ? 3 : 1)
+                    if ctx.state.kind != "screen" { ProgressBar(state: ctx.state) }
                 }
                 KindIcon(kind: ctx.state.kind).font(.title3)
             }
@@ -34,24 +34,25 @@ struct YuyuanLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ctx.state.title).font(.subheadline.bold()).lineLimit(1)
-                        Text(ctx.state.subtitle).font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                        Text(ctx.state.subtitle).font(.caption2).foregroundColor(.secondary).lineLimit(ctx.state.kind == "screen" ? 4 : 1)
                     }
                 }
-                DynamicIslandExpandedRegion(.bottom) { ProgressBar(state: ctx.state).padding(.horizontal, 6) }
+                DynamicIslandExpandedRegion(.bottom) { if ctx.state.kind != "screen" { ProgressBar(state: ctx.state).padding(.horizontal, 6) } }
             } compactLeading: {
                 CoverView(state: ctx.state, size: 22)
             } compactTrailing: {
-                KindIcon(kind: ctx.state.kind)
+                if ctx.state.kind == "screen" { Text(ctx.state.subtitle).font(.caption2).lineLimit(1).frame(maxWidth: 90) }
+                else { KindIcon(kind: ctx.state.kind) }
             } minimal: {
                 CoverView(state: ctx.state, size: 22)
-            }
+            }.widgetURL(URL(string: ctx.state.kind == "screen" ? "yuyuanji://winter-share" : "yuyuanji://wake"))
         }
     }
 }
 
 struct KindIcon: View {
     let kind: String
-    var body: some View { Image(systemName: kind == "listen" ? "music.note" : "book.fill").foregroundColor(ycBlue) }
+    var body: some View { Image(systemName: kind == "screen" ? "rectangle.on.rectangle" : kind == "listen" ? "music.note" : "book.fill").foregroundColor(ycBlue) }
 }
 
 // 进度条:有开始/结束时间→系统计时自己走;否则用静态 progress

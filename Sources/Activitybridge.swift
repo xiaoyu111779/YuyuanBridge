@@ -31,6 +31,7 @@ final class ActivityBridge {
     private var failedAt: [String: Date] = [:]
     func handle(act: String, kind: String, title: String, subtitle: String, progress: Double, charName: String, imageSrc: String, duration: Double, position: Double) {
         guard #available(iOS 16.2, *) else { AppStore.shared.append("灵动岛需要 iOS 16.2+"); return }
+        if latestState?.kind == "screen" && kind != "screen" { return }
         observeForeground()
         if act == "end" { pending = nil; latestState = nil; end(); return }
         var startAt: Date? = nil, endAt: Date? = nil
@@ -41,7 +42,7 @@ final class ActivityBridge {
         latestState = state
         apply(state)
         if cached == nil, !src.isEmpty { prepareImage(src) { [weak self] name in
-            guard let self = self, let name = name, var st = self.latestState else { return }
+            guard let self = self, let name = name, self.latestState == state, var st = self.latestState else { return }
             st.imageName = name; self.latestState = st
             if #available(iOS 16.2, *) { self.apply(st) }
         } }
@@ -106,7 +107,7 @@ final class ActivityBridge {
 
     @available(iOS 16.2, *)
     private func start(_ state: YuyuanActivityAttributes.ContentState) {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { AppStore.shared.append("灵动岛:系统未允许实时活动(设置→芋圆机助手→实时活动)"); return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { AppStore.shared.append("灵动岛:系统未允许实时活动(设置→winter助手→实时活动)"); return }
         endAll()
         do {
             current = try Activity.request(attributes: YuyuanActivityAttributes(startedAt: Date()), content: ActivityContent(state: state, staleDate: nil), pushType: nil)

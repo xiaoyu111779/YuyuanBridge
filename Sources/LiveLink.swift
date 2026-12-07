@@ -109,6 +109,7 @@ final class LiveLink: ObservableObject {
                     let headStr = String(data: buf[buf.startIndex..<r.lowerBound], encoding: .utf8) ?? ""
                     let cl = headStr.split(separator: "\r\n").first(where: { $0.lowercased().hasPrefix("content-length:") })
                         .flatMap { Int($0.split(separator: ":", maxSplits: 1)[1].trimmingCharacters(in: .whitespaces)) } ?? 0
+                    if headStr.contains(" /winter/") && (cl < 0 || cl > 1200000 || buf.count > 1210000) { c.cancel(); return }
                     let bodyStart = r.upperBound
                     if buf.count - bodyStart >= cl || isDone {
                         let body = buf[bodyStart..<min(buf.endIndex, bodyStart + cl)]
@@ -131,6 +132,22 @@ final class LiveLink: ObservableObject {
             guard let comps = URLComponents(string: "http://x" + path) else { return [:] }
             var m: [String: String] = [:]; comps.queryItems?.forEach { if let v = $0.value { m[$0.name] = v } }; return m
         }()
+        if path.hasPrefix("/winter/") {
+            var headers: [String: String] = [:]
+            for line in head.components(separatedBy: "\r\n").dropFirst() {
+                let pair = line.split(separator: ":", maxSplits: 1).map(String.init)
+                if pair.count == 2 { headers[pair[0].lowercased()] = pair[1].trimmingCharacters(in: .whitespaces) }
+            }
+            DispatchQueue.main.async {
+                let (code, value, cors) = WinterScreenBridge.shared.route(method: method, path: path, headers: headers, body: body)
+                let data = (try? JSONSerialization.data(withJSONObject: value)) ?? Data()
+                let status = code == 200 ? "200 OK" : code == 204 ? "204 No Content" : "\(code) Error"
+                let head = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: \(cors)\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: \(data.count)\r\n\r\n"
+                var out = Data(head.utf8); out.append(data)
+                c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
+            }
+            return
+        }
         var status = "200 OK"; var out = ""
         if method == "OPTIONS" { status = "204 No Content" }
         else if path.hasPrefix("/status") || path.hasPrefix("/ping") { out = self.statusJSON(); DispatchQueue.main.async { self.lastStatusAt = Date() } }

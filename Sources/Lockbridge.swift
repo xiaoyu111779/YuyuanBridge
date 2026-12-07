@@ -84,7 +84,7 @@ final class LockBridge: ObservableObject {
         applyShield()
         scheduleUnlock(at: until)
         AppStore.shared.append("真锁:\(character.isEmpty ? "角色" : character) 锁了选定的 App,\(m) 分钟后自动解" + (reason.isEmpty ? "" : "(\(reason))"))
-        notify(title: (character.isEmpty ? "芋圆机" : character) + " 把你的 App 锁了", body: (reason.isEmpty ? "" : reason + "。") + "\(m) 分钟后自动解锁;急用可打开芋圆机助手点「现在解锁」。")
+        notify(title: (character.isEmpty ? "芋圆机" : character) + " 把你的 App 锁了", body: (reason.isEmpty ? "" : reason + "。") + "\(m) 分钟后自动解锁;急用可打开winter助手点「现在解锁」。")
     }
 
     func unlock(reason: String = "") {

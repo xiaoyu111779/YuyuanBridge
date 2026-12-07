@@ -33,7 +33,7 @@
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
 	<key>CFBundleDisplayName</key>
-	<string>芋圆机助手</string>
+	<string>winter助手</string>
 	<key>CFBundleName</key>
 	<string>YuyuanBridge</string>
 	<key>CFBundleIdentifier</key>
@@ -70,12 +70,12 @@
 		</dict>
 	</array>
 	<!-- 权限说明文案 -->
-	<!-- Siri 短语里的 App 名可以说成「芋圆机」 -->
+	<!-- Siri 短语里的 App 名可以说成「winter助手」 -->
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
 			<key>INAlternativeAppName</key>
-			<string>芋圆机</string>
+			<string>winter助手</string>
 		</dict>
 	</array>
 	<key>NSHealthShareUsageDescription</key>

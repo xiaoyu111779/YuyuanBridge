@@ -2,7 +2,7 @@ name: Build unsigned IPA
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, winter-screen-share ]
   workflow_dispatch:
 
 jobs:
@@ -46,6 +46,20 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             AD_HOC_CODE_SIGNING_ALLOWED=YES
 
+      - name: 确认灵动岛和屏幕广播已嵌入
+        run: |
+          set -euo pipefail
+          APP_PATH="DerivedData/Build/Products/Release-iphoneos/YuyuanBridge.app"
+          for NAME in YuyuanBridgeWidget WinterScreenBroadcast; do
+            EXT="$APP_PATH/PlugIns/$NAME.appex"
+            test -d "$EXT"
+            plutil -lint "$EXT/Info.plist"
+            EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXT/Info.plist")
+            test -f "$EXT/$EXE"
+          done
+          POINT=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP_PATH/PlugIns/WinterScreenBroadcast.appex/Info.plist")
+          test "$POINT" = 'com.apple.broadcast-services-upload'
+
       - name: 打包成未签名 .ipa（系统 zip + ad-hoc 签名）
         run: |
           set -e
@@ -81,14 +95,14 @@ jobs:
           cp -R "$APP_PATH" staging/Payload/
           cd staging
           # 用 macOS 原生 zip 命令打包（全能签兼容性最好）
-          zip -qry ../out/YuyuanBridge-unsigned.ipa Payload
+          zip -qry ../out/winter-assistant-unsigned.ipa Payload
           cd ..
           echo "=== ipa 内部结构 ==="
-          unzip -l out/YuyuanBridge-unsigned.ipa
+          unzip -l out/winter-assistant-unsigned.ipa
           ls -lh out
 
       - name: 上传 .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: YuyuanBridge-unsigned-ipa
-          path: out/YuyuanBridge-unsigned.ipa
+          name: winter-assistant-screen-share-unsigned-ipa
+          path: out/winter-assistant-unsigned.ipa

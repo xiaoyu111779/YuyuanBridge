@@ -16,13 +16,15 @@ targets:
           - "Info.plist"
       - path: Shared          # 主 App 与灵动岛扩展共用的数据结构
     dependencies:
+      - target: WinterScreenBroadcast
+        embed: true
       - target: YuyuanBridgeWidget
         embed: true           # 把扩展打进 App 的 PlugIns/
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yuyuan.bridge
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.55.0"
+        CURRENT_PROJECT_VERSION: "55"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Sources/Info.plist
@@ -44,8 +46,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yuyuan.bridge.widget    # 必须是主 App bundle id 的子级
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.55.0"
+        CURRENT_PROJECT_VERSION: "55"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Widget/Info.plist
@@ -54,12 +56,31 @@ targets:
         SKIP_INSTALL: YES
         CODE_SIGN_ENTITLEMENTS: Widget/Entitlements.plist   # App Group(共享封面/头像图片)
 
+  WinterScreenBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Broadcast
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yuyuan.bridge.broadcast
+        MARKETING_VERSION: "0.55.0"
+        CURRENT_PROJECT_VERSION: "55"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Broadcast/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Broadcast/Entitlements.plist
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
+
 schemes:
   YuyuanBridge:
     build:
       targets:
         YuyuanBridge: all
         YuyuanBridgeWidget: all
+        WinterScreenBroadcast: all
     run:
       config: Release
     archive:

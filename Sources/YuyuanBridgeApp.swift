@@ -26,7 +26,7 @@ struct YuyuanBridgeApp: App {
                 // 芋圆机网页点 yuyuanji://... 会唤起本 App 并走这里
                 .onOpenURL { url in
                     LiveLink.shared.restoreIfNeeded()
-                    ActionHandler.shared.handle(url: url)
+                    if !WinterScreenBridge.shared.handle(url) { ActionHandler.shared.handle(url: url) }
                 }
         }
     }

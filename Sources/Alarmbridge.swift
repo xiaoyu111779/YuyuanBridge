@@ -16,7 +16,7 @@ enum AlarmBridge {
                 do {
                     let st = try await AlarmManager.shared.requestAuthorization()
                     let ok = (st == .authorized)
-                    DispatchQueue.main.async { done(ok, ok ? "闹钟权限:已允许" : "闹钟权限:被拒绝(去 设置→芋圆机助手 打开)") }
+                    DispatchQueue.main.async { done(ok, ok ? "闹钟权限:已允许" : "闹钟权限:被拒绝(去 设置→winter助手 打开)") }
                 } catch {
                     DispatchQueue.main.async { done(false, "闹钟权限出错:\(error.localizedDescription)") }
                 }
