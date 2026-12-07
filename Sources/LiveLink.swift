@@ -140,9 +140,9 @@ final class LiveLink: ObservableObject {
             }
             DispatchQueue.main.async {
                 let (code, value, cors) = WinterScreenBridge.shared.route(method: method, path: path, headers: headers, body: body)
-                let data = (try? JSONSerialization.data(withJSONObject: value)) ?? Data()
+                let data = code == 204 ? Data() : ((try? JSONSerialization.data(withJSONObject: value)) ?? Data())
                 let status = code == 200 ? "200 OK" : code == 204 ? "204 No Content" : "\(code) Error"
-                let head = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: \(cors)\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: \(data.count)\r\n\r\n"
+                let head = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: \(cors)\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, X-Winter-Client-Origin\r\nAccess-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: \(data.count)\r\n\r\n"
                 var out = Data(head.utf8); out.append(data)
                 c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
             }

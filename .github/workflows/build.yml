@@ -20,6 +20,11 @@ jobs:
       - name: 打印 Xcode 版本
         run: xcodebuild -version
 
+      - name: 验证网页与 Tauri 配对权限
+        run: |
+          swiftc Shared/WinterClientAccess.swift Tests/main.swift -o "$RUNNER_TEMP/winter-client-tests"
+          "$RUNNER_TEMP/winter-client-tests"
+
       - name: 下载 XcodeGen（不走 brew）
         run: |
           set -e

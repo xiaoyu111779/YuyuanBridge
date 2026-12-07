@@ -35,7 +35,8 @@ struct WinterScreenView: View {
                     }
                     if !screen.error.isEmpty { Text(screen.error).foregroundColor(.red); Button("重试点评 / 保存") { screen.retry() } }
                     if screen.working { ProgressView("正在看这一页…") }
-                    Button("返回酒馆") { screen.returnToWinter() }
+                    if screen.usesTauri { Text("完成后从多任务切回 TauriTavern。").font(.footnote).foregroundColor(.secondary) }
+                    else { Button("返回酒馆") { screen.returnToWinter() } }
                 }
                 if let current = screen.current {
                     Section("一起看的时候") {

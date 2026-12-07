@@ -37,6 +37,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     }()
     private var file: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("winter-screen-results.json") }
     var current: WinterScreenReceipt? { receipts.first { $0.id == currentID } }
+    var usesTauri: Bool { pairOrigin == "tauri://localhost" || URL(string: pairOrigin)?.host == "tauri.localhost" }
 
     private init() {
         if let d = try? Data(contentsOf: file), let stored = try? JSONDecoder().decode([WinterScreenReceipt].self, from: d) {
@@ -54,7 +55,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         showPanel = true
         if host == "winter-pair", let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
             let key = q.first { $0.name == "token" }?.value ?? "", origin = q.first { $0.name == "origin" }?.value ?? ""
-            guard key.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil, let u = URL(string: origin), ["http", "https"].contains(u.scheme ?? ""), u.host != nil, u.user == nil, u.password == nil, u.query == nil, u.fragment == nil, u.path.isEmpty || u.path == "/" else { error = "连接地址无效。"; return true }
+            guard key.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil, WinterClientAccess.validPairOrigin(origin) else { error = "连接地址无效。"; return true }
             pendingToken = key; pendingOrigin = origin
         }
         return true
@@ -155,21 +156,22 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     }
     // The legacy listener delegates only /winter/* here. Browser requests require both origin and capability.
     func route(method: String, path: String, headers: [String: String], body: Data) -> (Int, [String: Any], String) {
-        let caller = headers["origin"] ?? "", allowed = caller == pairOrigin && !pairOrigin.isEmpty
+        let access = WinterClientAccess.browser(headers: headers, method: method, pairedOrigin: pairOrigin, token: pairToken)
+        let browserOrigin = access.corsOrigin, caller = access.caller, allowed = access.originAllowed
         let capture = ["/winter/frame", "/winter/capture-start", "/winter/capture-end"].contains(path)
-        if method == "OPTIONS" { return allowed ? (204, [:], caller) : (403, ["ok": false, "error": "尚未授权此网页。"], "") }
+        if method == "OPTIONS" { return allowed ? (204, [:], browserOrigin) : (403, ["ok": false, "error": "尚未授权此网页。"], "") }
         if capture {
             guard caller.isEmpty, !captureToken.isEmpty, headers["x-winter-capture-token"] == captureToken, headers["x-winter-session"] == currentID else { return (403, ["ok": false], "") }
-        } else if !allowed || pairToken.isEmpty || headers["authorization"] != "Bearer " + pairToken { return (403, ["ok": false, "error": "请先在助手中确认连接。"], allowed ? caller : "") }
+        } else if !access.authenticated { return (403, ["ok": false, "error": "请先在助手中确认连接。"], allowed ? browserOrigin : "") }
         do {
             if body.count > 1200000 { throw NSError(domain: "共享数据过大。", code: 1) }
             let json = body.isEmpty || capture ? [:] : ((try JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:])
             switch (method, path) {
-            case ("GET", "/winter/ping"): return (200, ["ok": true, "version": 1, "screenShare": true], caller)
+            case ("GET", "/winter/ping"): return (200, ["ok": true, "version": 2, "screenShare": true], browserOrigin)
             case ("POST", "/winter/session"): try install(JSONDecoder().decode(WinterScreenConfig.self, from: body))
             case ("GET", "/winter/results"):
                 let list = receipts.filter { $0.origin == caller }.map { r in var copy = r; copy.events = r.events.filter { !r.acknowledged.contains($0.id) }; return copy }; let data = try JSONEncoder().encode(list)
-                return (200, ["ok": true, "sessions": try JSONSerialization.jsonObject(with: data)], caller)
+                return (200, ["ok": true, "sessions": try JSONSerialization.jsonObject(with: data)], browserOrigin)
             case ("POST", "/winter/ack"):
                 guard let id = json["id"] as? String, let ids = json["ids"] as? [String], ids.count <= 100 else { throw NSError(domain: "确认记录无效。", code: 1) }
                 var next = receipts
@@ -188,9 +190,9 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
                 guard current?.status == "active", body.count <= 650000, body.starts(with: [0xff, 0xd8]), let image = UIImage(data: body), image.size.width <= 1300, image.size.height <= 1300 else { return (409, ["ok": false, "error": "共享已暂停或画面无效。"], "") }
                 lastFrame = body; lastFrameID = headers["x-winter-frame"] ?? UUID().uuidString
                 if !working { generate(body, frameID: lastFrameID, userText: "") }
-            default: return (404, ["ok": false], caller)
+            default: return (404, ["ok": false], browserOrigin)
             }
-            return (200, ["ok": true], caller)
-        } catch { self.error = (error as NSError).domain; return (400, ["ok": false, "error": self.error], caller) }
+            return (200, ["ok": true], browserOrigin)
+        } catch { self.error = (error as NSError).domain; return (400, ["ok": false, "error": self.error], browserOrigin) }
     }
 }
