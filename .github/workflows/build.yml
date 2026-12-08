@@ -25,6 +25,11 @@ jobs:
           swiftc Shared/WinterClientAccess.swift Tests/main.swift -o "$RUNNER_TEMP/winter-client-tests"
           "$RUNNER_TEMP/winter-client-tests"
 
+      - name: 验证 Vertex 签名、看图与令牌刷新
+        run: |
+          swiftc -parse-as-library Shared/WinterVertex.swift Tests/VertexTests.swift -o "$RUNNER_TEMP/winter-vertex-tests"
+          "$RUNNER_TEMP/winter-vertex-tests"
+
       - name: 下载 XcodeGen（不走 brew）
         run: |
           set -e

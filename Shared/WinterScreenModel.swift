@@ -13,6 +13,9 @@ struct WinterScreenConfig: Decodable {
     let model: String
     let temperature: Double
     let expiresAt: Double
+    let provider: String?
+    let vertexRegion: String?
+    let vertexServiceAccount: String?
 }
 struct WinterPromptMessage: Codable { let role: String; let content: String }
 struct WinterScreenEvent: Codable, Identifiable {

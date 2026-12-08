@@ -15,10 +15,12 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     @Published var receipts: [WinterScreenReceipt] = []
     @Published var currentID = ""
     @Published var ready = false
+    @Published var vertexAccountStatus = ""
     private var pendingToken = ""
     private var pairToken = ""
     private var pairOrigin = ""
     private var config: WinterScreenConfig?
+    private var vertexClient: WinterVertexClient?
     private var captureToken = ""
     private var task: Task<Void, Never>?
     private var epoch = UUID()
@@ -37,6 +39,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     }()
     private var file: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("winter-screen-results.json") }
     var current: WinterScreenReceipt? { receipts.first { $0.id == currentID } }
+    var usesVertex: Bool { config?.provider == "vertex" }
     var usesTauri: Bool { pairOrigin == "tauri://localhost" || URL(string: pairOrigin)?.host == "tauri.localhost" }
 
     private init() {
@@ -72,6 +75,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     }
     func arm() {
         guard let c = config, c.expiresAt > Date().timeIntervalSince1970 * 1000 else { error = "请回 Winter 发起新的共享邀请。"; return }
+        guard !usesVertex || vertexClient != nil else { error = "请先导入酒馆正在使用的 Vertex 服务账号 JSON。"; return }
         guard WinterCaptureSettings.defaults != nil else { error = "当前签名缺少共享容器权限，屏幕广播暂时无法使用。"; return }
         captureToken = UUID().uuidString + UUID().uuidString
         WinterCaptureSettings.set(["id": c.id, "token": captureToken, "paused": "false"])
@@ -86,7 +90,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     }
     func stop() {
         epoch = UUID(); task?.cancel(); task = nil; working = false; ready = false; timer?.invalidate(); timer = nil
-        WinterCaptureSettings.set(nil); captureToken = ""; config = nil; lastFrame = nil; pendingEvent = nil
+        WinterCaptureSettings.set(nil); captureToken = ""; config = nil; vertexClient = nil; vertexAccountStatus = ""; lastFrame = nil; pendingEvent = nil
         if let i = receipts.firstIndex(where: { $0.id == currentID }) {
             var next = receipts; next[i].status = "ended"
             do { try save(next) } catch { self.error = "共享已停止，但结束状态保存失败。" }
@@ -94,14 +98,26 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         island("共享已结束", end: true)
     }
     private func install(_ c: WinterScreenConfig) throws {
-        guard c.version == 1, c.id.range(of: "^w_[\\w-]+$", options: .regularExpression) != nil, !c.owner.isEmpty, c.charName.count <= 100, c.messages.count <= 200, c.messages.allSatisfy({ ["system", "user", "assistant"].contains($0.role) }), c.messages.reduce(0, { $0 + $1.content.utf8.count }) < 900000, let u = URL(string: c.apiUrl), u.scheme == "https", u.host != nil, u.user == nil, u.password == nil, u.query == nil, u.fragment == nil, !c.model.isEmpty, c.expiresAt > Date().timeIntervalSince1970 * 1000, c.expiresAt < Date().timeIntervalSince1970 * 1000 + 3601000 else { throw NSError(domain: "共享邀请数据无效。", code: 1) }
+        let isVertex = c.provider == "vertex"
+        guard (isVertex ? c.version == 2 : c.version == 1 && (c.provider == nil || c.provider == "openai")), c.id.range(of: "^w_[\\w-]+$", options: .regularExpression) != nil, !c.owner.isEmpty, c.charName.count <= 100, c.messages.count <= 200, c.messages.allSatisfy({ ["system", "user", "assistant"].contains($0.role) }), c.messages.reduce(0, { $0 + $1.content.utf8.count }) < 900000, let u = URL(string: c.apiUrl), u.scheme == "https", u.host != nil, u.user == nil, u.password == nil, u.query == nil, u.fragment == nil, !c.model.isEmpty, c.expiresAt > Date().timeIntervalSince1970 * 1000, c.expiresAt < Date().timeIntervalSince1970 * 1000 + 3601000 else { throw NSError(domain: "共享邀请数据无效。", code: 1) }
+        var vertex: WinterVertexClient?
+        if isVertex {
+            guard c.apiUrl == "https://aiplatform.googleapis.com", c.apiKey.isEmpty, let region = c.vertexRegion else { throw WinterVertex.failure("Vertex 连接数据无效。") }
+            _ = try WinterVertex.endpoint(project: "format-check", region: region, model: c.model)
+            if let json = c.vertexServiceAccount, !json.isEmpty { vertex = try WinterVertexClient(json: json, session: session) }
+        } else if c.vertexServiceAccount != nil { throw WinterVertex.failure("连接类型与凭证不匹配。") }
         if c.id == currentID, config != nil { return }
         if config != nil { stop() }
         var next = receipts.filter { r in r.events.contains { !r.acknowledged.contains($0.id) } || r.status == "active" }
         guard !next.contains(where: { $0.id == c.id }), next.flatMap(\.events).count < 500 else { throw NSError(domain: "请先收取已有点评，再发起新的邀请。", code: 1) }
         next.append(WinterScreenReceipt(id: c.id, owner: c.owner, origin: pairOrigin, charName: c.charName, status: "ready", events: []))
-        try save(next); config = c; currentID = c.id; requests = 0; ready = false; error = ""; epoch = UUID()
+        try save(next); config = c; vertexClient = vertex; vertexAccountStatus = vertex.map { "服务账号已导入 · " + $0.credential.project } ?? ""; currentID = c.id; requests = 0; ready = false; error = ""; epoch = UUID()
         timer?.invalidate(); timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in Task { @MainActor in if let c = self.config, c.expiresAt <= Date().timeIntervalSince1970 * 1000 { self.stop() } } }
+    }
+    func importVertexAccount(_ json: String, for id: String) {
+        guard usesVertex, currentID == id, current?.status == "ready", !ready, !working else { error = "共享会话已变化，请回到当前会话导入。"; return }
+        do { let client = try WinterVertexClient(json: json, session: session); vertexClient = client; vertexAccountStatus = "服务账号已导入 · " + client.credential.project; error = "" }
+        catch { self.error = (error as NSError).domain }
     }
     private func append(_ e: WinterScreenEvent) throws {
         guard let i = receipts.firstIndex(where: { $0.id == currentID }) else { throw NSError(domain: "共享已失效。", code: 1) }
@@ -119,14 +135,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         guard !working, pendingEvent == nil, let cfg = config, current?.status == "active" else { return }
         guard requests < 60, cfg.expiresAt > Date().timeIntervalSince1970 * 1000 else { stop(); error = "本次一起看已结束，请回 Winter 重新邀请。"; return }
         requests += 1; working = true; error = ""; let owner = epoch, id = cfg.id
-        var messages: [[String: Any]] = cfg.messages.map { ["role": $0.role, "content": $0.content] }
-        messages += (current?.events.suffix(16) ?? []).map { ["role": $0.role, "content": $0.text] }
-        messages.append(["role": "user", "content": [["type": "text", "text": userText.isEmpty ? "这是我正在共享的一页屏幕。可以聊聊，也可以安静陪我看。" : "我说：" + userText + "。附图是刚才共享的那一页。"], ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + frame.base64EncodedString()]]]])
-        var endpoint = cfg.apiUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        if URL(string: endpoint)?.path.isEmpty == true { endpoint += "/v1" }
-        if !endpoint.hasSuffix("/chat/completions") { endpoint += "/chat/completions" }
-        guard let url = URL(string: endpoint), let body = try? JSONSerialization.data(withJSONObject: ["model": cfg.model, "messages": messages, "temperature": min(2, max(0, cfg.temperature)), "max_tokens": 600, "stream": false]) else { working = false; error = "模型连接无效。"; return }
-        var request = URLRequest(url: url); request.httpMethod = "POST"; request.httpBody = body; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); if !cfg.apiKey.isEmpty { request.setValue("Bearer " + cfg.apiKey, forHTTPHeaderField: "Authorization") }
+        let vertex = vertexClient
         task = Task { @MainActor in
             defer {
                 if self.epoch == owner {
@@ -138,11 +147,29 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
                 }
             }
             do {
-                let (data, response) = try await self.session.data(for: request)
+                try Task.checkCancellation()
+                guard self.epoch == owner, self.currentID == id else { return }
+                let content: String
+                if cfg.provider == "vertex" {
+                    guard let vertex = vertex else { throw WinterVertex.failure("请先导入 Vertex 服务账号 JSON。") }
+                    let messages = cfg.messages.map { ["role": $0.role, "content": $0.content] } + (self.current?.events.suffix(16) ?? []).map { ["role": $0.role, "content": $0.text] }
+                    content = try await vertex.comment(region: cfg.vertexRegion ?? "", model: cfg.model, messages: messages, frame: frame, userText: userText)
+                } else {
+                    var messages: [[String: Any]] = cfg.messages.map { ["role": $0.role, "content": $0.content] }
+                    messages += (current?.events.suffix(16) ?? []).map { ["role": $0.role, "content": $0.text] }
+                    messages.append(["role": "user", "content": [["type": "text", "text": userText.isEmpty ? "这是我正在共享的一页屏幕。可以聊聊，也可以安静陪我看。" : "我说：" + userText + "。附图是刚才共享的那一页。"], ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + frame.base64EncodedString()]]]])
+                    var endpoint = cfg.apiUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                    if URL(string: endpoint)?.path.isEmpty == true { endpoint += "/v1" }
+                    if !endpoint.hasSuffix("/chat/completions") { endpoint += "/chat/completions" }
+                    guard let url = URL(string: endpoint), let body = try? JSONSerialization.data(withJSONObject: ["model": cfg.model, "messages": messages, "temperature": min(2, max(0, cfg.temperature)), "max_tokens": 600, "stream": false]) else { throw WinterVertex.failure("模型连接无效。") }
+                    var request = URLRequest(url: url); request.httpMethod = "POST"; request.httpBody = body; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); if !cfg.apiKey.isEmpty { request.setValue("Bearer " + cfg.apiKey, forHTTPHeaderField: "Authorization") }
+                    let (data, response) = try await self.session.data(for: request)
+                    guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), data.count < 1000000 else { throw NSError(domain: "看图模型返回错误，请检查连接后重试。", code: 1) }
+                    let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                    guard let choices = json?["choices"] as? [[String: Any]], let message = choices.first?["message"] as? [String: Any], let result = message["content"] as? String else { throw NSError(domain: "模型没有返回可用的点评。", code: 1) }
+                    content = result
+                }
                 guard self.epoch == owner, self.currentID == id, !Task.isCancelled else { return }
-                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), data.count < 1000000 else { throw NSError(domain: "看图模型返回错误，请检查连接后重试。", code: 1) }
-                let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-                guard let choices = json?["choices"] as? [[String: Any]], let message = choices.first?["message"] as? [String: Any], let content = message["content"] as? String else { throw NSError(domain: "模型没有返回可用的点评。", code: 1) }
                 let clean = content.replacingOccurrences(of: "^```(?:json)?\\s*|\\s*```$", with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard let parsed = try JSONSerialization.jsonObject(with: Data(clean.utf8)) as? [String: Any], let speak = parsed["speak"] as? Bool else { throw NSError(domain: "点评格式不完整，请重试。", code: 1) }
                 if !speak { self.island("正在一起看"); return }
@@ -167,7 +194,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
             if body.count > 1200000 { throw NSError(domain: "共享数据过大。", code: 1) }
             let json = body.isEmpty || capture ? [:] : ((try JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:])
             switch (method, path) {
-            case ("GET", "/winter/ping"): return (200, ["ok": true, "version": 2, "screenShare": true], browserOrigin)
+            case ("GET", "/winter/ping"): return (200, ["ok": true, "version": 3, "screenShare": true, "providers": ["openai", "vertex"]], browserOrigin)
             case ("POST", "/winter/session"): try install(JSONDecoder().decode(WinterScreenConfig.self, from: body))
             case ("GET", "/winter/results"):
                 let list = receipts.filter { $0.origin == caller }.map { r in var copy = r; copy.events = r.events.filter { !r.acknowledged.contains($0.id) }; return copy }; let data = try JSONEncoder().encode(list)
