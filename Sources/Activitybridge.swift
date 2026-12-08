@@ -12,6 +12,9 @@ final class ActivityBridge {
     private var observing = false
     private var lastImageKey = ""
     private var lastImageName: String? = nil
+    private var updateTask: Task<Void, Never>?
+    private var lifecycle = UUID()
+    private var alertGate = WinterIslandAlertGate()
 
     var enabled: Bool { if #available(iOS 16.2, *) { return ActivityAuthorizationInfo().areActivitiesEnabled } else { return false } }
 
@@ -29,7 +32,11 @@ final class ActivityBridge {
     private var latestState: YuyuanActivityAttributes.ContentState? = nil
     private var inflight: Set<String> = []
     private var failedAt: [String: Date] = [:]
-    func handle(act: String, kind: String, title: String, subtitle: String, progress: Double, charName: String, imageSrc: String, duration: Double, position: Double) {
+    func handle(act: String, kind: String, title: String, subtitle: String, progress: Double, charName: String, imageSrc: String, duration: Double, position: Double, screenStatus: String? = nil, screenPage: String? = nil, screenCommentID: String? = nil, alertID: String? = nil) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.handle(act: act, kind: kind, title: title, subtitle: subtitle, progress: progress, charName: charName, imageSrc: imageSrc, duration: duration, position: position, screenStatus: screenStatus, screenPage: screenPage, screenCommentID: screenCommentID, alertID: alertID) }
+            return
+        }
         guard #available(iOS 16.2, *) else { AppStore.shared.append("灵动岛需要 iOS 16.2+"); return }
         if latestState?.kind == "screen" && kind != "screen" { return }
         observeForeground()
@@ -38,9 +45,10 @@ final class ActivityBridge {
         if duration > 0 { startAt = Date().addingTimeInterval(-max(0, position)); endAt = startAt!.addingTimeInterval(duration) }
         let src = imageSrc.trimmingCharacters(in: .whitespacesAndNewlines)
         let cached = cachedImageName(src)
-        let state = YuyuanActivityAttributes.ContentState(kind: kind, title: title, subtitle: subtitle, progress: max(0, min(1, progress)), charName: charName, imageName: cached, startAt: startAt, endAt: endAt)
+        let state = YuyuanActivityAttributes.ContentState(kind: kind, title: title, subtitle: subtitle, progress: max(0, min(1, progress)), charName: charName, imageName: cached, startAt: startAt, endAt: endAt, screenStatus: screenStatus, screenPage: screenPage, screenCommentID: screenCommentID)
+        let changed = latestState != state
         latestState = state
-        apply(state)
+        if changed || alertID != nil || current?.activityState != .active { apply(state, alertID: alertID) }
         if cached == nil, !src.isEmpty { prepareImage(src) { [weak self] name in
             guard let self = self, let name = name, self.latestState == state, var st = self.latestState else { return }
             st.imageName = name; self.latestState = st
@@ -49,9 +57,16 @@ final class ActivityBridge {
     }
 
     @available(iOS 16.2, *)
-    private func apply(_ state: YuyuanActivityAttributes.ContentState) {
+    private func apply(_ state: YuyuanActivityAttributes.ContentState, alertID: String? = nil) {
         if let a = self.current, a.activityState == .active {
-            Task { await a.update(ActivityContent(state: state, staleDate: nil)) }
+            let previous = updateTask, generation = lifecycle
+            let shouldAlert = state.kind == "screen" && alertID == state.screenCommentID && alertGate.consume(alertID)
+            updateTask = Task { @MainActor [weak self] in
+                await previous?.value
+                guard let self = self, self.lifecycle == generation, self.current?.id == a.id, !Task.isCancelled else { return }
+                let alert: AlertConfiguration? = shouldAlert ? AlertConfiguration(title: "\(state.charName)", body: "\(state.subtitle)", sound: .named("winter-island-silent.wav")) : nil
+                await a.update(ActivityContent(state: state, staleDate: nil), alertConfiguration: alert)
+            }
         } else {
             self.current = nil
             if UIApplication.shared.applicationState == .active { self.start(state) }
@@ -108,6 +123,8 @@ final class ActivityBridge {
     @available(iOS 16.2, *)
     private func start(_ state: YuyuanActivityAttributes.ContentState) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { AppStore.shared.append("灵动岛:系统未允许实时活动(设置→winter助手→实时活动)"); return }
+        lifecycle = UUID(); updateTask?.cancel(); updateTask = nil; alertGate.reset()
+        _ = alertGate.consume(state.screenCommentID)
         endAll()
         do {
             current = try Activity.request(attributes: YuyuanActivityAttributes(startedAt: Date()), content: ActivityContent(state: state, staleDate: nil), pushType: nil)
@@ -119,7 +136,9 @@ final class ActivityBridge {
         }
     }
     func end() {
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.end() }; return }
         guard #available(iOS 16.2, *) else { return }
+        lifecycle = UUID(); updateTask?.cancel(); updateTask = nil; alertGate.reset(); pending = nil; latestState = nil
         if let a = current { Task { await a.end(nil, dismissalPolicy: .immediate) }; current = nil }
         endAll()
     }

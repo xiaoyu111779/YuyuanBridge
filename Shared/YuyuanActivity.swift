@@ -13,6 +13,9 @@ struct YuyuanActivityAttributes: ActivityAttributes {
         var imageName: String?  // App Group 共享容器里的图片文件名(歌曲封面/头像),没有就画首字
         var startAt: Date?      // 有开始/结束时间→进度条由系统自己走(不用频繁更新)
         var endAt: Date?
+        var screenStatus: String? = nil
+        var screenPage: String? = nil
+        var screenCommentID: String? = nil
     }
     var startedAt: Date
 }

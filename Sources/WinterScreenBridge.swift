@@ -27,6 +27,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     private var lastFrame: Data?
     private var lastFrameID = ""
     private var pendingEvent: WinterScreenEvent?
+    private var islandLateCommentID: String?
     private var timer: Timer?
     private var requests = 0
     private let noRedirect = WinterNoRedirect()
@@ -70,8 +71,11 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         error = ""; LiveLink.shared.start()
     }
     func returnToWinter() { if let u = URL(string: pairOrigin) { UIApplication.shared.open(u) } }
-    private func island(_ text: String, end: Bool = false) {
-        ActivityBridge.shared.handle(act: end ? "end" : "update", kind: "screen", title: current?.charName ?? "一起看小红书", subtitle: String(text.prefix(240)), progress: 0, charName: current?.charName ?? "", imageSrc: "", duration: 0, position: 0)
+    private func island(_ status: String, end: Bool = false, reply: WinterScreenEvent? = nil, late: Bool = false) {
+        if end { islandLateCommentID = nil }
+        else if let reply = reply { islandLateCommentID = late ? reply.id : nil }
+        let view = WinterIslandPresentation(charName: current?.charName ?? "一起看小红书", status: status, events: current?.events ?? [], lateCommentID: islandLateCommentID)
+        ActivityBridge.shared.handle(act: end ? "end" : "update", kind: "screen", title: view.title, subtitle: view.text, progress: 0, charName: view.title, imageSrc: "", duration: 0, position: 0, screenStatus: view.status, screenPage: view.page, screenCommentID: view.commentID, alertID: reply?.id)
     }
     func arm() {
         guard let c = config, c.expiresAt > Date().timeIntervalSince1970 * 1000 else { error = "请回 Winter 发起新的共享邀请。"; return }
@@ -125,7 +129,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         guard receipts[i].events.count < 500 else { throw NSError(domain: "本次共享记录已满，请结束并收取点评。", code: 1) }
         var next = receipts; next[i].events.append(e); try save(next)
     }
-    func retry() { if let e = pendingEvent { do { try append(e); pendingEvent = nil; error = ""; island(e.text) } catch { self.error = "保存仍未完成，请稍后重试。" }; return }; if let f = lastFrame { generate(f, frameID: lastFrameID, userText: "") } }
+    func retry() { if let e = pendingEvent { do { try append(e); pendingEvent = nil; error = ""; island("正在一起看", reply: e) } catch { self.error = "保存仍未完成，请稍后重试。" }; return }; if let f = lastFrame { generate(f, frameID: lastFrameID, userText: "") } }
     func say(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working, !text.isEmpty, text.count <= 2000, let frame = lastFrame, current?.status == "active" else { error = "请先共享一页画面，再发送回应。"; return }
@@ -177,7 +181,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
                 let e = WinterScreenEvent(id: UUID().uuidString, role: "assistant", text: text, page: page, at: Date().timeIntervalSince1970 * 1000)
                 self.pendingEvent = e
                 try self.append(e); self.pendingEvent = nil
-                self.island((self.lastFrameID != frameID ? "刚才那页：" : "") + text)
+                self.island("正在一起看", reply: e, late: self.lastFrameID != frameID)
             } catch { if self.epoch == owner && !Task.isCancelled { self.error = self.pendingEvent != nil ? "点评已生成，保存失败。点重试只重新保存。" : (error as NSError).domain; self.island("点评暂未完成，点开查看") } }
         }
     }

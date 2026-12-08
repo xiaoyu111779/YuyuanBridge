@@ -21,6 +21,7 @@ struct YuyuanLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ctx.state.title).font(.headline).lineLimit(1)
                     Text(ctx.state.subtitle).font(.caption).foregroundColor(.secondary).lineLimit(ctx.state.kind == "screen" ? 3 : 1)
+                    if ctx.state.kind == "screen", let status = ctx.state.screenStatus { Text(status).font(.caption2).foregroundColor(.secondary) }
                     if ctx.state.kind != "screen" { ProgressBar(state: ctx.state) }
                 }
                 KindIcon(kind: ctx.state.kind).font(.title3)
@@ -29,24 +30,46 @@ struct YuyuanLiveActivity: Widget {
             .activityBackgroundTint(Color.black.opacity(0.6))
         } dynamicIsland: { ctx in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { CoverView(state: ctx.state, size: 46).padding(.leading, 4) }
+                DynamicIslandExpandedRegion(.leading) { CoverView(state: ctx.state, size: ctx.state.kind == "screen" ? 28 : 46).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { KindIcon(kind: ctx.state.kind).font(.title2).padding(.trailing, 6) }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ctx.state.title).font(.subheadline.bold()).lineLimit(1)
-                        Text(ctx.state.subtitle).font(.caption2).foregroundColor(.secondary).lineLimit(ctx.state.kind == "screen" ? 4 : 1)
+                        if ctx.state.kind == "screen" {
+                            if let status = ctx.state.screenStatus { Text(status).font(.caption2).foregroundColor(.secondary).lineLimit(1) }
+                        } else { Text(ctx.state.subtitle).font(.caption2).foregroundColor(.secondary).lineLimit(1) }
                     }
                 }
-                DynamicIslandExpandedRegion(.bottom) { if ctx.state.kind != "screen" { ProgressBar(state: ctx.state).padding(.horizontal, 6) } }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if ctx.state.kind == "screen" {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let page = ctx.state.screenPage { Text(page).font(.caption2).foregroundColor(.secondary).lineLimit(1) }
+                            Text(ctx.state.subtitle).font(.system(size: 14)).lineLimit(5).fixedSize(horizontal: false, vertical: true)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 6)
+                    } else { ProgressBar(state: ctx.state).padding(.horizontal, 6) }
+                }
             } compactLeading: {
-                CoverView(state: ctx.state, size: 22)
+                IslandCover(state: ctx.state)
             } compactTrailing: {
                 if ctx.state.kind == "screen" { Text(ctx.state.subtitle).font(.caption2).lineLimit(1).frame(maxWidth: 90) }
                 else { KindIcon(kind: ctx.state.kind) }
             } minimal: {
-                CoverView(state: ctx.state, size: 22)
+                IslandCover(state: ctx.state)
             }.widgetURL(URL(string: ctx.state.kind == "screen" ? "yuyuanji://winter-share" : "yuyuanji://wake"))
         }
+    }
+}
+
+struct IslandCover: View {
+    let state: YuyuanActivityAttributes.ContentState
+    var body: some View {
+        CoverView(state: state, size: 22)
+            .overlay(alignment: .bottomTrailing) {
+                if state.kind == "screen", state.screenCommentID != nil {
+                    Image(systemName: "text.bubble.fill").font(.system(size: 9)).foregroundColor(.white).padding(2).background(Circle().fill(Color.blue))
+                }
+            }
+            .accessibilityLabel(state.kind == "screen" && state.screenCommentID != nil ? "有点评，长按查看" : state.charName)
     }
 }
 
