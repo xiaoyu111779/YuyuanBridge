@@ -12,11 +12,14 @@ struct WinterBroadcastPicker: UIViewRepresentable {
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
 }
 struct WinterScreenView: View {
+    private struct PasteRequest: Identifiable { let id = UUID(); let sessionID: String }
     @ObservedObject var screen = WinterScreenBridge.shared
     @Environment(\.dismiss) var dismiss
     @State private var text = ""
     @State private var importingVertex = false
     @State private var importSessionID = ""
+    @State private var pasteRequest: PasteRequest?
+    @StateObject private var vertexFile = WinterVertexFileImport()
     var body: some View {
         NavigationView {
             List {
@@ -31,7 +34,10 @@ struct WinterScreenView: View {
                     if screen.usesVertex && !screen.ready && screen.current?.status == "ready" {
                         if screen.vertexAccountStatus.isEmpty { Text("酒馆未提供凭证，请导入同一份服务账号 JSON。").font(.footnote).foregroundColor(.secondary) }
                         else { Text(screen.vertexAccountStatus).font(.footnote).foregroundColor(.secondary) }
-                        Button(screen.vertexAccountStatus.isEmpty ? "导入 Vertex 服务账号 JSON" : "更换服务账号 JSON") { importSessionID = screen.currentID; importingVertex = true }
+                        Button(screen.vertexAccountStatus.isEmpty ? "导入 Vertex 服务账号 JSON" : "更换服务账号 JSON") { importSessionID = screen.currentID; importingVertex = true }.disabled(vertexFile.isReading)
+                        Button("粘贴服务账号 JSON") { vertexFile.cancel(); pasteRequest = PasteRequest(sessionID: screen.currentID) }
+                        if vertexFile.isReading { ProgressView("正在读取文件…"); Button("取消读取") { vertexFile.cancel() } }
+                        if !vertexFile.error.isEmpty { Text(vertexFile.error).foregroundColor(.red) }
                     }
                     if !screen.ready && screen.current?.status == "ready" { Button("准备共享") { screen.arm() } }
                     if screen.ready {
@@ -55,17 +61,58 @@ struct WinterScreenView: View {
                 }
             }.navigationTitle("屏幕共享").toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("关闭") { dismiss() } } }
         }
-        .fileImporter(isPresented: $importingVertex, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            let access = url.startAccessingSecurityScopedResource(); defer { if access { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size > 0, size <= 64000 else { throw WinterVertex.failure("服务账号 JSON 文件大小无效。") }
-                let data = try Data(contentsOf: url)
-                guard let json = String(data: data, encoding: .utf8) else { throw WinterVertex.failure("无法读取服务账号 JSON。") }
-                screen.importVertexAccount(json, for: importSessionID)
-            } catch { screen.error = "导入服务账号失败，请重新选择原始 JSON 文件。" }
+        .fileImporter(isPresented: $importingVertex, allowedContentTypes: [.data]) { result in
+            importingVertex = false
+            switch result {
+            case .success(let url):
+                let owner = importSessionID
+                vertexFile.read(url) { json in screen.importVertexAccount(json, for: owner) }
+            case .failure(let error):
+                if (error as NSError).code != NSUserCancelledError { vertexFile.pickerFailed() }
+            }
         }
+        .sheet(item: $pasteRequest) { request in WinterVertexPasteView(sessionID: request.sessionID) }
+        .onChange(of: screen.currentID) { _ in vertexFile.cancel(); importingVertex = false; pasteRequest = nil }
+        .onChange(of: screen.usesVertex) { active in if !active { vertexFile.cancel(); importingVertex = false; pasteRequest = nil } }
+        .onDisappear { vertexFile.cancel() }
     }
     private var label: String { ["ready": "对方已接受，等待你共享", "active": "正在一起看", "paused": "点评已暂停", "ended": "共享已结束", "interrupted": "共享已中断"][screen.current?.status ?? ""] ?? "等待邀请" }
+}
+
+private struct WinterVertexPasteView: View {
+    let sessionID: String
+    @ObservedObject private var screen = WinterScreenBridge.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var json = ""
+    @State private var error = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("服务账号 JSON") {
+                    TextEditor(text: $json)
+                        .font(.system(.footnote, design: .monospaced))
+                        .frame(minHeight: 240)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .privacySensitive()
+                        .accessibilityLabel("服务账号 JSON 内容")
+                    PasteButton(payloadType: String.self) { values in json = values.first ?? ""; error = "" }
+                }
+                if json.utf8.count > 64000 { Text("服务账号 JSON 不能超过 64 KB。").foregroundColor(.red) }
+                if !error.isEmpty { Text(error).foregroundColor(.red) }
+            }
+            .navigationTitle("粘贴服务账号 JSON")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { json = ""; dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("导入") {
+                        if screen.importVertexAccount(json.trimmingCharacters(in: .whitespacesAndNewlines), for: sessionID) { json = ""; dismiss() }
+                        else { error = screen.error }
+                    }.disabled(json.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || json.utf8.count > 64000)
+                }
+            }
+        }
+        .onDisappear { json = ""; error = "" }
+    }
 }

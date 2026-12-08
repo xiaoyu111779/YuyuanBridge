@@ -38,6 +38,11 @@ final class VertexMockProtocol: URLProtocol {
         let account = ["type":"service_account", "project_id":"winter-test", "client_email":"winter@winter-test.iam.gserviceaccount.com", "private_key":pem, "private_key_id":"test-only", "token_uri":WinterVertex.tokenURL.absoluteString]
         let accountJSON = String(data: try json(account), encoding: .utf8)!, credential = try WinterVertexCredential(json: accountJSON)
         check(credential.project == "winter-test", "Project must come from service account")
+        let pastedJSON = "\n  " + String(data: try JSONSerialization.data(withJSONObject: account, options: [.prettyPrinted]), encoding: .utf8)! + "\n"
+        check(try WinterVertexCredential(json: pastedJSON.trimmingCharacters(in: .whitespacesAndNewlines)).project == "winter-test", "Pasted multiline JSON must import")
+        for pasted in [pem, "{\"type\":\"service_account\"}", String(repeating: " ", count: 64001)] {
+            rejects("Incomplete or oversized pasted credentials accepted") { _ = try WinterVertexCredential(json: pasted) }
+        }
         let assertion = try credential.assertion(now: Date(timeIntervalSince1970: 1700000000)), parts = assertion.split(separator: ".").map(String.init)
         let claims = try JSONSerialization.jsonObject(with: decode(parts[1])) as! [String: Any]
         check(claims["aud"] as? String == WinterVertex.tokenURL.absoluteString && claims["scope"] as? String == "https://www.googleapis.com/auth/cloud-platform", "Wrong OAuth audience/scope")

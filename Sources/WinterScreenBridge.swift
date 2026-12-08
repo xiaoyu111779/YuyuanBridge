@@ -114,10 +114,10 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         try save(next); config = c; vertexClient = vertex; vertexAccountStatus = vertex.map { "服务账号已导入 · " + $0.credential.project } ?? ""; currentID = c.id; requests = 0; ready = false; error = ""; epoch = UUID()
         timer?.invalidate(); timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in Task { @MainActor in if let c = self.config, c.expiresAt <= Date().timeIntervalSince1970 * 1000 { self.stop() } } }
     }
-    func importVertexAccount(_ json: String, for id: String) {
-        guard usesVertex, currentID == id, current?.status == "ready", !ready, !working else { error = "共享会话已变化，请回到当前会话导入。"; return }
-        do { let client = try WinterVertexClient(json: json, session: session); vertexClient = client; vertexAccountStatus = "服务账号已导入 · " + client.credential.project; error = "" }
-        catch { self.error = (error as NSError).domain }
+    @discardableResult func importVertexAccount(_ json: String, for id: String) -> Bool {
+        guard usesVertex, currentID == id, current?.status == "ready", !ready, !working else { error = "共享会话已变化，请回到当前会话导入。"; return false }
+        do { let client = try WinterVertexClient(json: json, session: session); vertexClient = client; vertexAccountStatus = "服务账号已导入 · " + client.credential.project; error = ""; return true }
+        catch { self.error = (error as NSError).domain; return false }
     }
     private func append(_ e: WinterScreenEvent) throws {
         guard let i = receipts.firstIndex(where: { $0.id == currentID }) else { throw NSError(domain: "共享已失效。", code: 1) }
