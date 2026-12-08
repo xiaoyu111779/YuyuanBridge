@@ -2,13 +2,17 @@
 
 基于 xiaoyu111779/YuyuanBridge 的 6b08c0c961cb401b4ad5e20d6d667929a6dc9b93，保留原有芋圆机功能，新增 Winter 屏幕共享。测试版已通过 Xcode 26.3 编译，IPA 包含主 App、灵动岛与 ReplayKit 广播扩展；尚未在用户的 iPhone 上签名安装或验证。
 
-[下载 0.56.3 · 构建 60](https://winter-6qa.pages.dev/winter-assistant-0.56.3-build60.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47994650975)
+[下载 0.56.4 · 构建 62](https://winter-6qa.pages.dev/winter-assistant-0.56.4-build62.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47999317386)
 
-本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.56.3，构建号 60，对应源码提交 `27d843755f966c2ae5a3acbd1e9bb4c103bb8cd2`。IPA SHA-256：`9050739644f6de0f7223a49fbf764506d9ba9861f3478ff8dadf44e32bdbf7d1`。本次 Xcode 编译前通过 23 项原生配对权限检查、32 项 Vertex 检查、12 项凭证文件读取检查、22 项 App Group 检查及 175 次灵动岛内容／去重／大小断言（含 150 条连续点评 ID）。
+本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.56.4，构建号 62，对应源码提交 `115ba77012e820de9d8dae70f9900605e6e2c8db`。IPA SHA-256：`32fd7960b155225fc98e6a779d7a5de3a68cfa8c80638484e19245c90425f629`。本次 Xcode 编译前通过 23 项原生配对权限检查、32 项 Vertex 检查、12 项凭证文件读取检查、22 项 App Group 检查、175 次灵动岛断言（含 150 条连续 ID）、13 项头像输入检查及 16 项通知内容／去重／关闭检查。
 
 也可以登录 GitHub，在成功构建页底部 Artifacts 下载 `winter-assistant-screen-share-unsigned-ipa`，解压 ZIP 得到 IPA。重新编译时，打开 Actions → Build unsigned IPA → Run workflow，选择 `winter-screen-share` 分支运行，成功后下载新的附件。
 
 ## 使用
+
+0.56.4 的共享灵动岛沿用当前微信会话选用的头像，优先手动选图。本地头像由网页缩为小图传入，公开外链允许原生加载；头像不会进入模型提示或共享回执，失败回退姓名首字。
+
+消息通知在 Winter 设置 → Notifications 开启，默认关闭，同时覆盖正文新增微信来信和直接在 Winter 微信聊天收到的回复。连接助手后开启开关，并前往助手允许通知；关掉开关即停止两类提醒，不需要开启录屏。通知标题仅为姓名，正文为实际文字；系统的应用标识不能由内容字段隐藏。读取历史、编辑旧楼、切换聊天、备份恢复不补发通知，保存失败不发通知。原生接收端校验配对来源和令牌、按稳定 ID 去重，不重复提醒；关闭可取消尚未提交的通知。没有 APNs 服务端，酒馆必须能运行并连接助手，不能保证两端被暂停／终止后仍能发现来信。
 
 1. 将测试 IPA 用原来的证书签名安装，保留 `com.yuyuan.bridge`、小组件扩展、广播扩展和描述文件。主程序与扩展须具有共同的 App Group 权限；可沿用原来的 `group.com.yuyuan.bridge`，也可由 0.56.2 自动适配重签后证书授权的共同容器。
 2. 刷新 Winter，微信可保持「使用酒馆主 API」（Vertex 服务账号 JSON 模式），或选择支持图片输入的自定义 HTTPS API。聊天加号 → 屏幕共享 → 连接winter助手。TauriTavern 会先用系统浏览器打开连接页，再点「打开winter助手」。在助手内确认酒馆来源并点「允许此酒馆连接」，然后从多任务手动切回 TauriTavern 检查连接。
