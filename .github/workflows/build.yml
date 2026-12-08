@@ -35,6 +35,11 @@ jobs:
           swiftc -parse-as-library Shared/WinterVertex.swift Sources/WinterVertexFileImport.swift Tests/VertexImportTests.swift -o "$RUNNER_TEMP/winter-vertex-import-tests"
           "$RUNNER_TEMP/winter-vertex-import-tests"
 
+      - name: 验证重签共享容器选择
+        run: |
+          swiftc -parse-as-library Shared/WinterAppGroup.swift Tests/AppGroupTests.swift -o "$RUNNER_TEMP/winter-app-group-tests"
+          "$RUNNER_TEMP/winter-app-group-tests"
+
       - name: 下载 XcodeGen（不走 brew）
         run: |
           set -e

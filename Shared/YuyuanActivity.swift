@@ -19,7 +19,7 @@ struct YuyuanActivityAttributes: ActivityAttributes {
 
 // App Group 共享容器(主 App 写图片,扩展读)
 enum YuyuanShared {
-    static let group = "group.com.yuyuan.bridge"
-    static var containerURL: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
+    static var group: String? { WinterAppGroup.container?.identifier }
+    static var containerURL: URL? { WinterAppGroup.container?.url }
     static func imageURL(_ name: String) -> URL? { containerURL?.appendingPathComponent(name) }
 }

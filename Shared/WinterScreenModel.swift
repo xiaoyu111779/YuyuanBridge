@@ -37,8 +37,8 @@ struct WinterScreenReceipt: Codable, Identifiable {
 enum WinterCaptureSettings {
     static let key = "winter.screen.capture"
     static var defaults: UserDefaults? {
-        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: YuyuanShared.group) != nil else { return nil }
-        return UserDefaults(suiteName: YuyuanShared.group)
+        guard let group = YuyuanShared.group else { return nil }
+        return UserDefaults(suiteName: group)
     }
     static func read() -> [String: String]? { defaults?.dictionary(forKey: key) as? [String: String] }
     static func set(_ value: [String: String]?) {

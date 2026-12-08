@@ -76,7 +76,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
     func arm() {
         guard let c = config, c.expiresAt > Date().timeIntervalSince1970 * 1000 else { error = "请回 Winter 发起新的共享邀请。"; return }
         guard !usesVertex || vertexClient != nil else { error = "请先导入酒馆正在使用的 Vertex 服务账号 JSON。"; return }
-        guard WinterCaptureSettings.defaults != nil else { error = "当前签名缺少共享容器权限，屏幕广播暂时无法使用。"; return }
+        guard WinterCaptureSettings.defaults != nil else { error = "无法访问共同的共享容器，请确认主程序和扩展的签名都授权了同一个 App Group。"; return }
         captureToken = UUID().uuidString + UUID().uuidString
         WinterCaptureSettings.set(["id": c.id, "token": captureToken, "paused": "false"])
         ready = true; error = ""; island("等待你开始共享")
