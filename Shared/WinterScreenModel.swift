@@ -16,6 +16,16 @@ struct WinterScreenConfig: Decodable {
     let provider: String?
     let vertexRegion: String?
     let vertexServiceAccount: String?
+    let avatarSource: String?
+}
+
+enum WinterScreenAvatar {
+    static func source(_ raw: String?) -> String {
+        guard let raw = raw, !raw.isEmpty, raw.utf8.count <= 80000 else { return "" }
+        if let comma = raw.firstIndex(of: ","), ["data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"].contains(String(raw[..<comma])), let data = Data(base64Encoded: String(raw[raw.index(after: comma)...])), !data.isEmpty { return raw }
+        guard raw.utf8.count <= 4000, let url = URL(string: raw), ["https", "http"].contains(url.scheme?.lowercased() ?? ""), url.host != nil, url.user == nil, url.password == nil else { return "" }
+        return url.absoluteString
+    }
 }
 struct WinterPromptMessage: Codable { let role: String; let content: String }
 struct WinterScreenEvent: Codable, Identifiable {

@@ -75,7 +75,7 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         if end { islandLateCommentID = nil }
         else if let reply = reply { islandLateCommentID = late ? reply.id : nil }
         let view = WinterIslandPresentation(charName: current?.charName ?? "一起看小红书", status: status, events: current?.events ?? [], lateCommentID: islandLateCommentID)
-        ActivityBridge.shared.handle(act: end ? "end" : "update", kind: "screen", title: view.title, subtitle: view.text, progress: 0, charName: view.title, imageSrc: "", duration: 0, position: 0, screenStatus: view.status, screenPage: view.page, screenCommentID: view.commentID, alertID: reply?.id)
+        ActivityBridge.shared.handle(act: end ? "end" : "update", kind: "screen", title: view.title, subtitle: view.text, progress: 0, charName: view.title, imageSrc: WinterScreenAvatar.source(config?.avatarSource), duration: 0, position: 0, screenStatus: view.status, screenPage: view.page, screenCommentID: view.commentID, alertID: reply?.id)
     }
     func arm() {
         guard let c = config, c.expiresAt > Date().timeIntervalSince1970 * 1000 else { error = "请回 Winter 发起新的共享邀请。"; return }

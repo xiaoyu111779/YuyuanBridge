@@ -25,8 +25,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yuyuan.bridge
-        MARKETING_VERSION: "0.56.3"
-        CURRENT_PROJECT_VERSION: "60"
+        MARKETING_VERSION: "0.56.4"
+        CURRENT_PROJECT_VERSION: "61"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Sources/Info.plist
@@ -48,8 +48,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yuyuan.bridge.widget    # 必须是主 App bundle id 的子级
-        MARKETING_VERSION: "0.56.3"
-        CURRENT_PROJECT_VERSION: "60"
+        MARKETING_VERSION: "0.56.4"
+        CURRENT_PROJECT_VERSION: "61"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Widget/Info.plist
@@ -67,8 +67,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yuyuan.bridge.broadcast
-        MARKETING_VERSION: "0.56.3"
-        CURRENT_PROJECT_VERSION: "60"
+        MARKETING_VERSION: "0.56.4"
+        CURRENT_PROJECT_VERSION: "61"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Broadcast/Info.plist

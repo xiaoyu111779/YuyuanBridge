@@ -51,5 +51,15 @@ enum YuyuanShared { static let group: String? = nil }
             check(try JSONEncoder().encode(state).count + 512 < 4096)
         }
         print("PASS \(passed) island comment persistence, alert deduplication and payload checks")
+        let beforeAvatar = passed
+        check(WinterScreenAvatar.source(nil).isEmpty)
+        check(WinterScreenAvatar.source("https://images.example/portrait.png") == "https://images.example/portrait.png")
+        check(WinterScreenAvatar.source("http://images.example/portrait.png") == "http://images.example/portrait.png")
+        check(WinterScreenAvatar.source("data:image/png;base64,AQID") == "data:image/png;base64,AQID")
+        for source in ["/thumbnail?file=character.png", "tauri://localhost/avatar.png", "file:///private/avatar.png", "javascript:alert(1)", "https://user:secret@images.example/avatar.png", "data:image/svg+xml;base64,AQID", "data:image/png;base64,???", String(repeating: "x", count: 80001)] { check(WinterScreenAvatar.source(source).isEmpty) }
+        // Old clients can omit the optional avatar without breaking the invitation.
+        let json = #"{"version":1,"id":"w_test","owner":"owner","source":"source","charName":"char","userName":"user","messages":[],"apiUrl":"https://model.example","apiKey":"","model":"vision","temperature":0.8,"expiresAt":123}"#
+        check(try JSONDecoder().decode(WinterScreenConfig.self, from: Data(json.utf8)).avatarSource == nil)
+        print("PASS \(passed - beforeAvatar) avatar source and old-client compatibility checks")
     }
 }

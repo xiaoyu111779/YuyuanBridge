@@ -30,6 +30,7 @@ final class ActivityBridge {
     // v29:【先更新、图后补】——文字/计时条立刻 update(用已缓存的图,没有就先无图),封面另开线程下(8s 超时,失败 10 分钟不重试,同一张不重复下),到了再补一次。
     //   以前是先下图再 update:海外访问网易云图床慢或失败(默认 60s 才超时)时,每条 update 都被压后 60s、并且乱序落地→灵动岛长时间停在上一首/条不走。
     private var latestState: YuyuanActivityAttributes.ContentState? = nil
+    private var latestImageSource = ""
     private var inflight: Set<String> = []
     private var failedAt: [String: Date] = [:]
     func handle(act: String, kind: String, title: String, subtitle: String, progress: Double, charName: String, imageSrc: String, duration: Double, position: Double, screenStatus: String? = nil, screenPage: String? = nil, screenCommentID: String? = nil, alertID: String? = nil) {
@@ -44,13 +45,14 @@ final class ActivityBridge {
         var startAt: Date? = nil, endAt: Date? = nil
         if duration > 0 { startAt = Date().addingTimeInterval(-max(0, position)); endAt = startAt!.addingTimeInterval(duration) }
         let src = imageSrc.trimmingCharacters(in: .whitespacesAndNewlines)
+        latestImageSource = src
         let cached = cachedImageName(src)
         let state = YuyuanActivityAttributes.ContentState(kind: kind, title: title, subtitle: subtitle, progress: max(0, min(1, progress)), charName: charName, imageName: cached, startAt: startAt, endAt: endAt, screenStatus: screenStatus, screenPage: screenPage, screenCommentID: screenCommentID)
         let changed = latestState != state
         latestState = state
         if changed || alertID != nil || current?.activityState != .active { apply(state, alertID: alertID) }
         if cached == nil, !src.isEmpty { prepareImage(src) { [weak self] name in
-            guard let self = self, let name = name, self.latestState == state, var st = self.latestState else { return }
+            guard let self = self, let name = name, self.latestImageSource == src, var st = self.latestState else { return }
             st.imageName = name; self.latestState = st
             if #available(iOS 16.2, *) { self.apply(st) }
         } }
