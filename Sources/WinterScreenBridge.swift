@@ -55,7 +55,8 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
         receipts = next
     }
     func handle(_ url: URL) -> Bool {
-        guard url.scheme == "yuyuanji", let host = url.host, ["winter-pair", "winter-share"].contains(host) else { return false }
+        guard url.scheme == "yuyuanji", let host = url.host, ["winter-pair", "winter-share", "winter-notifications"].contains(host) else { return false }
+        if host == "winter-notifications" { WinterNotifications.shared.requestPermission(); return true }
         showPanel = true
         if host == "winter-pair", let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
             let key = q.first { $0.name == "token" }?.value ?? "", origin = q.first { $0.name == "origin" }?.value ?? ""
@@ -198,7 +199,11 @@ private final class WinterNoRedirect: NSObject, URLSessionTaskDelegate {
             if body.count > 1200000 { throw NSError(domain: "共享数据过大。", code: 1) }
             let json = body.isEmpty || capture ? [:] : ((try JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:])
             switch (method, path) {
-            case ("GET", "/winter/ping"): return (200, ["ok": true, "version": 3, "screenShare": true, "providers": ["openai", "vertex"]], browserOrigin)
+            case ("GET", "/winter/ping"): return (200, ["ok": true, "version": 4, "screenShare": true, "notifications": true, "providers": ["openai", "vertex"]], browserOrigin)
+            case ("POST", "/winter/notification-settings"):
+                guard let enabled = json["enabled"] as? Bool else { throw NSError(domain: "通知设置无效。", code: 1) }
+                return (200, WinterNotifications.shared.configure(enabled, origin: caller), browserOrigin)
+            case ("POST", "/winter/notifications"): try WinterNotifications.shared.send(body, origin: caller)
             case ("POST", "/winter/session"): try install(JSONDecoder().decode(WinterScreenConfig.self, from: body))
             case ("GET", "/winter/results"):
                 let list = receipts.filter { $0.origin == caller }.map { r in var copy = r; copy.events = r.events.filter { !r.acknowledged.contains($0.id) }; return copy }; let data = try JSONEncoder().encode(list)

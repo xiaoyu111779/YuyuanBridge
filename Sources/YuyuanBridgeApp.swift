@@ -12,6 +12,7 @@ struct YuyuanBridgeApp: App {
     init() {
         // 关键：不设这个 delegate，App 在【前台】时 iOS 会把本地通知静默掉（只进通知中心、不弹横幅）
         UNUserNotificationCenter.current().delegate = NotifyDelegate.shared
+        WinterNotifications.shared.refresh()
         // 上次开着实时联动就自动恢复(用户划掉 App 再打开也能接上)
         LiveLink.shared.restoreIfNeeded()
         YuyuanShortcuts.updateAppShortcutParameters()   // 让 Siri 认识当前已同步的角色名

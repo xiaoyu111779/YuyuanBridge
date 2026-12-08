@@ -45,6 +45,11 @@ jobs:
           swiftc -parse-as-library Shared/WinterScreenModel.swift Shared/WinterIslandPresentation.swift Tests/IslandTests.swift -o "$RUNNER_TEMP/winter-island-tests"
           "$RUNNER_TEMP/winter-island-tests"
 
+      - name: 验证消息通知内容、去重与关闭
+        run: |
+          swiftc -parse-as-library Shared/WinterNotificationContent.swift Tests/NotificationTests.swift -o "$RUNNER_TEMP/winter-notification-tests"
+          "$RUNNER_TEMP/winter-notification-tests"
+
       - name: 下载 XcodeGen（不走 brew）
         run: |
           set -e
