@@ -2,9 +2,9 @@
 
 基于 xiaoyu111779/YuyuanBridge 的 6b08c0c961cb401b4ad5e20d6d667929a6dc9b93，保留原有芋圆机功能，新增 Winter 屏幕共享。测试版已通过 Xcode 26.3 编译，IPA 包含主 App、灵动岛与 ReplayKit 广播扩展；尚未在用户的 iPhone 上签名安装或验证。
 
-[直接下载 IPA](https://winter-6qa.pages.dev/winter-assistant.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47976940925)
+[直接下载 IPA](https://winter-6qa.pages.dev/winter-assistant.ipa) · [签名与使用步骤](https://winter-6qa.pages.dev/assistant.html) · [成功的 GitHub 构建](https://github.com/xiaoyu111779/YuyuanBridge/actions/runs/47981001175)
 
-本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.56.0，构建号 57，对应源码提交 `66f1b1ba2803d61faea909790066f88cb1ddc08f`。IPA SHA-256：`5e5a972d0d5853c16ab5c7201466de4ca653c6bd471a5dc11e7e5985037008bb`。本次 Xcode 编译前通过 23 项原生配对权限检查及 28 项 Vertex 检查。
+本包需用自己的证书重新签名。与旧助手使用相同 App 标识，会覆盖安装；请先保留旧 IPA。原生版本 0.56.1，构建号 58，对应源码提交 `258317f39c618b04596e6d90c17b6ea2695cfb11`。IPA SHA-256：`820d84629e131085a38731402e5eaed813a4b408899d8635036f61aff05a1bec`。本次 Xcode 编译前通过 23 项原生配对权限检查、32 项 Vertex 检查及 12 项凭证文件读取检查。
 
 也可以登录 GitHub，在成功构建页底部 Artifacts 下载 `winter-assistant-screen-share-unsigned-ipa`，解压 ZIP 得到 IPA。重新编译时，打开 Actions → Build unsigned IPA → Run workflow，选择 `winter-screen-share` 分支运行，成功后下载新的附件。
 
@@ -12,7 +12,7 @@
 
 1. 将测试 IPA 用原来的证书签名安装，保留 `com.yuyuan.bridge`、小组件扩展和广播扩展，以及 `group.com.yuyuan.bridge` 共享容器权限。
 2. 刷新 Winter，微信可保持「使用酒馆主 API」（Vertex 服务账号 JSON 模式），或选择支持图片输入的自定义 HTTPS API。聊天加号 → 屏幕共享 → 连接winter助手。TauriTavern 会先用系统浏览器打开连接页，再点「打开winter助手」。在助手内确认酒馆来源并点「允许此酒馆连接」，然后从多任务手动切回 TauriTavern 检查连接。
-3. 返回 Winter 点「邀请一起看」。角色接受后，点「打开屏幕共享」。如助手提示导入 Vertex 凭证，选择酒馆正在使用的同一份服务账号 JSON 文件；然后点「准备共享」，再点系统广播按钮开始。
+3. 返回 Winter 点「邀请一起看」。角色接受后，点「打开屏幕共享」。如助手提示导入 Vertex 凭证，点「粘贴服务账号 JSON」，粘贴酒馆所用的完整 JSON 后点「导入」；也可以选择同一份 JSON 文件。看到「服务账号已导入」和项目名后，点「准备共享」，再点系统广播按钮开始。
 4. 切到真实小红书。画面停留稳定后，助手抽取缩小的单帧，调用本次邀请绑定的模型。角色可评论或保持安静。灵动岛显示短评，点开可回应。
 5. 离开小红书前暂停或结束；系统广播会取得屏幕内容，并不具备自动限制只捕获小红书的系统权限。不会请求麦克风，不把抽帧当成完整视频观看。
 6. 回 Winter 后自动收取原会话的点评，也可手动「收取点评」。正文仍需手动同步。
@@ -22,6 +22,8 @@
 Vertex 使用当前主 API 的 Gemini 模型及区域，项目取自服务账号 JSON。只在酒馆公开密钥接口允许读取时复用所选凭证；否则在助手内导入，不绕过密钥保护、不读取其他密钥，也不要求开启全局密钥暴露。凭证仅保留在当前会话内存，结束后清除，因此下次共享可能需要重新导入。私钥用于本机 RS256 签名，只向固定 Google OAuth 地址发送签名断言以换取短期令牌。令牌到期后续请求自动刷新；鉴权失败需明确重试，不自动重复看图计费。目前不支持 Vertex API Key 模式或反向代理。
 
 `Tests/VertexTests.swift` 使用临时生成的 RSA 密钥验证 PKCS#8 解析与签名，并以 URLProtocol 测试替身检查 OAuth、令牌缓存／刷新、401 和取消；检查实际图片请求、角色上下文及响应校验。这些检查不包含真实 Google 账号的付费调用。
+
+0.56.1 增加粘贴入口，取消／关闭后清空输入，只有完整的服务账号与 RSA 私钥校验通过才替换当前凭证。文件读取在后台协调执行，最多读取 64 KB，并提供取消与 12 秒超时反馈；不复制凭证到磁盘。`Tests/VertexImportTests.swift` 验证实际文件读取、后台执行、大小／编码限制、取消、超时与旧请求拒绝。此测试不替代 iPhone 文件选择器和粘贴交互的真机验证。
 
 API 密钥与请求上下文只在主 App 当前会话内存中，不放入聊天、广播扩展、URL、下载配置或 GitHub。广播扩展仅通过共享容器取得短期本机传帧凭据；画面仅在内存中传给用户选择的模型服务。点评先落盘再显示；确认收取后保留本次对话记录，但不再作为待收取内容返回。重试保存不再次生成。API 处理期间最多保留最新一页待处理画面，旧画面的迟到回复在灵动岛注明“刚才那页”。
 
